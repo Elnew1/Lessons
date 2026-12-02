@@ -1,0 +1,483 @@
+name: build
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Write project files
+        run: |
+          mkdir -p .
+          cat > settings.gradle <<'EOF'
+          pluginManagement {
+              repositories { google(); mavenCentral(); gradlePluginPortal() }
+          }
+          dependencyResolutionManagement {
+              repositories { google(); mavenCentral() }
+          }
+          rootProject.name = "LessonsWidget"
+          include ':app'
+          EOF
+          mkdir -p .
+          cat > build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application' version '8.5.2' apply false
+              id 'org.jetbrains.kotlin.android' version '1.9.24' apply false
+          }
+          EOF
+          mkdir -p .
+          cat > gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx2g
+          android.useAndroidX=false
+          EOF
+          mkdir -p app
+          cat > app/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application'
+              id 'org.jetbrains.kotlin.android'
+          }
+          android {
+              namespace 'app.lessons'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'app.lessons'
+                  minSdk 26
+                  targetSdk 34
+                  versionCode 1
+                  versionName '1.0'
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+              kotlinOptions { jvmTarget = '17' }
+          }
+          EOF
+          mkdir -p app/src/main
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+              <application android:label="Уроки" android:allowBackup="false">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:theme="@android:style/Theme.Translucent.NoTitleBar">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+                  <receiver android:name=".LessonWidget" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                          <action android:name="app.lessons.REFRESH" />
+                          <action android:name="android.intent.action.BOOT_COMPLETED" />
+                          <action android:name="android.intent.action.TIME_SET" />
+                          <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                          <action android:name="android.intent.action.DATE_CHANGED" />
+                      </intent-filter>
+                      <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info" />
+                  </receiver>
+              </application>
+          </manifest>
+          EOF
+          mkdir -p app/src/main/res/xml
+          cat > app/src/main/res/xml/widget_info.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+              android:minWidth="250dp"
+              android:minHeight="180dp"
+              android:targetCellWidth="4"
+              android:targetCellHeight="3"
+              android:updatePeriodMillis="1800000"
+              android:resizeMode="horizontal|vertical"
+              android:widgetCategory="home_screen"
+              android:initialLayout="@layout/widget" />
+          EOF
+          mkdir -p app/src/main/res/drawable
+          cat > app/src/main/res/drawable/bg.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+              <solid android:color="#CC1B1B1B" />
+              <corners android:radius="26dp" />
+              <stroke android:width="1dp" android:color="#22FFFFFF" />
+          </shape>
+          EOF
+          mkdir -p app/src/main/res/layout
+          cat > app/src/main/res/layout/widget.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:id="@+id/root"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:orientation="vertical"
+              android:padding="16dp"
+              android:background="@drawable/bg">
+          
+              <LinearLayout
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:orientation="horizontal"
+                  android:gravity="center_vertical">
+                  <TextView
+                      android:id="@+id/big"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:textColor="#F0524A"
+                      android:textSize="46sp"
+                      android:textStyle="bold"
+                      android:includeFontPadding="false" />
+                  <LinearLayout
+                      android:layout_width="0dp"
+                      android:layout_height="wrap_content"
+                      android:layout_weight="1"
+                      android:layout_marginStart="14dp"
+                      android:orientation="vertical">
+                      <TextView
+                          android:id="@+id/sub"
+                          android:layout_width="match_parent"
+                          android:layout_height="wrap_content"
+                          android:textColor="#EDEDED"
+                          android:textSize="16sp"
+                          android:maxLines="1" />
+                      <TextView
+                          android:id="@+id/title"
+                          android:layout_width="match_parent"
+                          android:layout_height="wrap_content"
+                          android:textColor="#9A9A9E"
+                          android:textSize="13sp"
+                          android:maxLines="1"
+                          android:ellipsize="end" />
+                  </LinearLayout>
+              </LinearLayout>
+          
+              <TextView
+                  android:id="@+id/header"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:layout_marginTop="10dp"
+                  android:textColor="#9A9A9E"
+                  android:textSize="12sp"
+                  android:maxLines="1" />
+              <TextView android:id="@+id/r1" style="@style/Row" />
+              <TextView android:id="@+id/r2" style="@style/Row" />
+              <TextView android:id="@+id/r3" style="@style/Row" />
+          
+              <View
+                  android:layout_width="match_parent"
+                  android:layout_height="1dp"
+                  android:layout_marginTop="8dp"
+                  android:background="#22FFFFFF" />
+              <TextView
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:layout_marginTop="6dp"
+                  android:text="Музыкалка"
+                  android:textColor="#9A9A9E"
+                  android:textSize="12sp" />
+              <TextView android:id="@+id/m1" style="@style/Row" />
+              <TextView android:id="@+id/m2" style="@style/Row" />
+          </LinearLayout>
+          EOF
+          mkdir -p app/src/main/res/values
+          cat > app/src/main/res/values/styles.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="Row">
+                  <item name="android:layout_width">match_parent</item>
+                  <item name="android:layout_height">wrap_content</item>
+                  <item name="android:layout_marginTop">2dp</item>
+                  <item name="android:textColor">#EDEDED</item>
+                  <item name="android:textSize">14sp</item>
+                  <item name="android:maxLines">1</item>
+                  <item name="android:ellipsize">end</item>
+              </style>
+          </resources>
+          EOF
+          mkdir -p app/src/main/java/app/lessons
+          cat > app/src/main/java/app/lessons/MainActivity.kt <<'EOF'
+          package app.lessons
+          
+          import android.app.Activity
+          import android.os.Bundle
+          import android.widget.Toast
+          
+          class MainActivity : Activity() {
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  LessonWidget.updateAll(this)
+                  Toast.makeText(this, "Добавь виджет «Уроки» на главный экран", Toast.LENGTH_LONG).show()
+                  finish()
+              }
+          }
+          EOF
+          mkdir -p app/src/main/java/app/lessons
+          cat > app/src/main/java/app/lessons/Schedule.kt <<'EOF'
+          package app.lessons
+          
+          import java.util.Calendar
+          
+          class Lesson(val name: String, val room: String = "")
+          class MusicLesson(val dow: Int, val start: Int, val name: String, val room: String)
+          
+          object Cfg {
+              private fun t(h: Int, m: Int) = h * 60 + m
+          
+              // Звонки (начало to конец). Проверь по своей школе!
+              val BELLS = listOf(
+                  t(8, 30) to t(9, 15), t(9, 25) to t(10, 10), t(10, 25) to t(11, 10),
+                  t(11, 25) to t(12, 10), t(12, 25) to t(13, 10), t(13, 25) to t(14, 10),
+                  t(14, 20) to t(15, 5)
+              )
+          
+              // 1 = Пн ... 5 = Пт
+              val SCHOOL: Map<Int, List<Lesson>> = mapOf(
+                  1 to listOf(Lesson("Ин. язык"), Lesson("Бел. яз.", "39"), Lesson("Химия", "56"),
+                      Lesson("Русск. лит.", "20"), Lesson("Математика", "17"),
+                      Lesson("Всем. история", "20"), Lesson("Кл. час", "20")),
+                  2 to listOf(Lesson("Бел. лит.", "27"), Lesson("Бел. яз.", "27"),
+                      Lesson("Ист. Беларуси", "20"), Lesson("Математика", "17"),
+                      Lesson("Ин. язык"), Lesson("Физика", "38"), Lesson("Физкультура")),
+                  3 to listOf(Lesson("География", "17"), Lesson("Ин. язык"), Lesson("Русск. яз.", "19"),
+                      Lesson("Русск. яз.", "19"), Lesson("Математика", "39"), Lesson("Информатика"),
+                      Lesson("Искусство", "19")),
+                  4 to listOf(Lesson("Инф. час", "20"), Lesson("Биология", "19"), Lesson("Физкультура"),
+                      Lesson("Бел. лит.", "19"), Lesson("Математика", "39"), Lesson("Ин. язык"),
+                      Lesson("Физика", "38")),
+                  5 to listOf(Lesson("Физкультура"), Lesson("География", "17"), Lesson("Биология", "19"),
+                      Lesson("Математика", "36"), Lesson("Русск. яз.", "19"), Lesson("Труд. обуч."),
+                      Lesson("Химия", "56"))
+              )
+          
+              // Музыкальная школа (1 = Пн). Вокал без времени — не добавлен.
+              // ВНИМАНИЕ: гитара "пн 15:25" и сольфеджио "пн 15:50" пересекаются — проверь день гитары.
+              val MUSIC = listOf(
+                  MusicLesson(1, t(15, 25), "Гитара", "10"),
+                  MusicLesson(1, t(15, 50), "Сольфеджио", "3"),
+                  MusicLesson(1, t(16, 40), "Оркестр", "27"),
+                  MusicLesson(3, t(15, 50), "Баян", "6"),
+                  MusicLesson(4, t(17, 30), "Баян", "6"),
+                  MusicLesson(5, t(16, 40), "Сольфеджио", "3"),
+                  MusicLesson(5, t(17, 30), "Муз. литература", "3")
+              )
+          
+              // Праздники Беларуси (ММ-ДД)
+              val FIXED = mapOf(
+                  "01-01" to "Новый год", "01-02" to "Новый год", "01-07" to "Рождество",
+                  "03-08" to "8 Марта", "05-01" to "Праздник труда", "05-09" to "День Победы",
+                  "07-03" to "День Независимости", "11-07" to "Октябрьская революция",
+                  "12-25" to "Католическое Рождество"
+              )
+              // Переносные даты и перенесённые выходные (ГГГГ-ММ-ДД)
+              val EXTRA = mapOf("2027-05-11" to "Радуница")
+          
+              // Школьные каникулы (включительно) — даты примерные, сверь с графиком!
+              val BREAKS = listOf(
+                  Triple("2026-12-28", "2027-01-10", "Зимние каникулы"),
+                  Triple("2027-03-22", "2027-03-28", "Весенние каникулы")
+              )
+          }
+          
+          class Model(
+              val title: String, val big: String, val sub: String, val header: String,
+              val rows: List<String>, val music: List<String>, val nextRefresh: Long
+          )
+          
+          object Engine {
+              private val DAYS = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+              private val DAYS_ACC = listOf("понедельник", "вторник", "среду", "четверг", "пятницу")
+          
+              fun dow(c: Calendar) = (c.get(Calendar.DAY_OF_WEEK) + 5) % 7 + 1
+          
+              private fun key(c: Calendar) = String.format(
+                  "%04d-%02d-%02d", c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH)
+              )
+          
+              private fun holiday(c: Calendar): String? {
+                  val k = key(c)
+                  return Cfg.EXTRA[k] ?: Cfg.FIXED[k.substring(5)]
+              }
+          
+              private fun schoolOff(c: Calendar): String? {
+                  if (dow(c) >= 6) return "Выходной"
+                  holiday(c)?.let { return "Праздник: $it" }
+                  val k = key(c)
+                  for (b in Cfg.BREAKS) if (k >= b.first && k <= b.second) return b.third
+                  return null
+              }
+          
+              private fun hm(m: Int) = String.format("%d:%02d", m / 60, m % 60)
+          
+              private fun plural(n: Int, a: String, b: String, c: String): String {
+                  val m10 = n % 10
+                  val m100 = n % 100
+                  return when {
+                      m10 == 1 && m100 != 11 -> a
+                      m10 in 2..4 && m100 !in 12..14 -> b
+                      else -> c
+                  }
+              }
+          
+              private fun rows(list: List<Lesson>, from: Int, n: Int): List<String> {
+                  val out = mutableListOf<String>()
+                  for (i in from until minOf(list.size, from + n, Cfg.BELLS.size)) {
+                      val l = list[i]
+                      out.add("${i + 1}.  ${hm(Cfg.BELLS[i].first)}  ${l.name}" + if (l.room.isNotEmpty()) " · ${l.room}" else "")
+                  }
+                  return out
+              }
+          
+              fun build(now: Calendar = Calendar.getInstance()): Model {
+                  val mins = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
+                  val off = schoolOff(now)
+          
+                  var title = ""; var big = ""; var sub = ""; var header = ""
+                  var rows: List<String> = emptyList()
+                  var handled = false
+          
+                  if (off == null) {
+                      val list = Cfg.SCHOOL[dow(now)]!!
+                      val n = minOf(list.size, Cfg.BELLS.size)
+                      var done = 0
+                      var cur = -1
+                      for (i in 0 until n) {
+                          val (s, e) = Cfg.BELLS[i]
+                          if (mins >= e) done++ else if (mins >= s) cur = i
+                      }
+                      val left = n - done
+                      if (left > 0) {
+                          title = if (cur >= 0) "Сейчас: ${list[cur].name}" else "Уроки сегодня"
+                          big = left.toString()
+                          sub = plural(left, "урок остался", "урока осталось", "уроков осталось")
+                          header = "Дальше"
+                          rows = rows(list, if (cur >= 0) cur + 1 else done, 3)
+                          handled = true
+                      }
+                  }
+          
+                  if (!handled) {
+                      val c = now.clone() as Calendar
+                      var days = 0
+                      do { c.add(Calendar.DAY_OF_MONTH, 1); days++ } while (schoolOff(c) != null && days < 90)
+                      val list = Cfg.SCHOOL[dow(c)] ?: emptyList()
+                      val label = if (days == 1) "Завтра" else "В ${DAYS_ACC.getOrElse(dow(c) - 1) { "" }}"
+                      title = off ?: "Уроки закончились"
+                      big = "0"
+                      sub = "уроков сегодня"
+                      header = "$label · ${list.size} ${plural(list.size, "урок", "урока", "уроков")}"
+                      rows = rows(list, 0, 3)
+                  }
+          
+                  val music = mutableListOf<String>()
+                  val c = now.clone() as Calendar
+                  for (i in 0..7) {
+                      if (music.size >= 2) break
+                      val d = dow(c)
+                      if (holiday(c) == null) {
+                          for (m in Cfg.MUSIC) {
+                              if (m.dow == d && (i > 0 || m.start > mins) && music.size < 2) {
+                                  val lbl = when (i) { 0 -> "Сегодня"; 1 -> "Завтра"; else -> DAYS[d - 1] }
+                                  music.add("$lbl ${hm(m.start)}  ${m.name} · ${m.room}")
+                              }
+                          }
+                      }
+                      c.add(Calendar.DAY_OF_MONTH, 1)
+                  }
+          
+                  val next = (Cfg.BELLS.flatMap { listOf(it.first, it.second) } + Cfg.MUSIC.map { it.start })
+                      .filter { it > mins }.minOrNull()
+                  val r = now.clone() as Calendar
+                  if (next != null) {
+                      r.set(Calendar.HOUR_OF_DAY, next / 60); r.set(Calendar.MINUTE, next % 60)
+                  } else {
+                      r.add(Calendar.DAY_OF_MONTH, 1); r.set(Calendar.HOUR_OF_DAY, 0); r.set(Calendar.MINUTE, 1)
+                  }
+                  r.set(Calendar.SECOND, 2); r.set(Calendar.MILLISECOND, 0)
+          
+                  return Model(title, big, sub, header, rows, music, r.timeInMillis)
+              }
+          }
+          EOF
+          mkdir -p app/src/main/java/app/lessons
+          cat > app/src/main/java/app/lessons/LessonWidget.kt <<'EOF'
+          package app.lessons
+          
+          import android.app.AlarmManager
+          import android.app.PendingIntent
+          import android.appwidget.AppWidgetManager
+          import android.appwidget.AppWidgetProvider
+          import android.content.ComponentName
+          import android.content.Context
+          import android.content.Intent
+          import android.view.View
+          import android.widget.RemoteViews
+          
+          class LessonWidget : AppWidgetProvider() {
+          
+              override fun onUpdate(context: Context, mgr: AppWidgetManager, ids: IntArray) {
+                  updateAll(context)
+              }
+          
+              override fun onReceive(context: Context, intent: Intent) {
+                  super.onReceive(context, intent)
+                  when (intent.action) {
+                      ACTION, Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_TIME_CHANGED,
+                      Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_DATE_CHANGED -> updateAll(context)
+                  }
+              }
+          
+              override fun onDisabled(context: Context) {
+                  (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(pending(context))
+              }
+          
+              companion object {
+                  const val ACTION = "app.lessons.REFRESH"
+          
+                  private fun pending(context: Context): PendingIntent {
+                      val i = Intent(context, LessonWidget::class.java).setAction(ACTION)
+                      return PendingIntent.getBroadcast(
+                          context, 0, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                      )
+                  }
+          
+                  private fun set(v: RemoteViews, id: Int, text: String?) {
+                      if (text == null) v.setViewVisibility(id, View.GONE)
+                      else { v.setViewVisibility(id, View.VISIBLE); v.setTextViewText(id, text) }
+                  }
+          
+                  fun updateAll(context: Context) {
+                      val mgr = AppWidgetManager.getInstance(context)
+                      val ids = mgr.getAppWidgetIds(ComponentName(context, LessonWidget::class.java))
+                      if (ids.isEmpty()) return
+                      val m = Engine.build()
+                      val v = RemoteViews(context.packageName, R.layout.widget)
+                      v.setTextViewText(R.id.big, m.big)
+                      v.setTextViewText(R.id.sub, m.sub)
+                      v.setTextViewText(R.id.title, m.title)
+                      v.setTextViewText(R.id.header, m.header)
+                      set(v, R.id.r1, m.rows.getOrNull(0))
+                      set(v, R.id.r2, m.rows.getOrNull(1))
+                      set(v, R.id.r3, m.rows.getOrNull(2))
+                      set(v, R.id.m1, m.music.getOrNull(0) ?: "Нет занятий")
+                      set(v, R.id.m2, m.music.getOrNull(1))
+                      v.setOnClickPendingIntent(R.id.root, pending(context))
+                      mgr.updateAppWidget(ids, v)
+          
+                      (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager)
+                          .setAndAllowWhileIdle(AlarmManager.RTC, m.nextRefresh, pending(context))
+                  }
+              }
+          }
+          EOF
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+      - run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lessons-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
